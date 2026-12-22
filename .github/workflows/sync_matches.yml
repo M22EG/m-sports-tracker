@@ -1,18 +1,18 @@
 name: Sync M SPORTS Matches
 
 on:
-schedule:
-- cron: '0 */3 * * *'
-workflow_dispatch:
+  schedule:
+     - cron: '0 */3 * * *'
+  workflow_dispatch:
 
 permissions:
-contents: write
+  contents: write
 
 jobs:
-sync:
-runs-on: ubuntu-latest
-steps:
-- uses: actions/checkout@v4
-- run: pip install --quiet euroleague-api || true
-- run: python3 fetch_all_sources.py
-- run: git config user.email "action@github.com" && git config user.name "GitHub Action" && git add matches.json && (git diff --staged --quiet || git commit -m "Auto-update matches.json") && git push
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet euroleague-api || true
+      - run: python3 fetch_all_sources.py
+      - run: git config user.email "action@github.com" && git config user.name "GitHub Action" && git add matches.json && (git diff --staged --quiet || git commit -m "Auto-update matches.json") && git push
