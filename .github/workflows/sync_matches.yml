@@ -13,15 +13,9 @@ sync:
 runs-on: ubuntu-latest
 steps:
 - uses: actions/checkout@v4
-- uses: actions/setup-python@v5
-with:
-python-version: '3.11'
-- name: Install optional libraries
-run: pip install --quiet euroleague-api || true
-- name: Run match collector script
-run: python fetch_all_sources.py
-- name: Commit and push updated matches.json
-run: |
+- run: pip install --quiet euroleague-api || true
+- run: python3 fetch_all_sources.py
+- run: |
 git config --local user.email "action@github.com"
 git config --local user.name "GitHub Action"
 git add matches.json
