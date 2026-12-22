@@ -1,47 +1,4 @@
-import json
-import datetime
-import urllib.request
-from urllib.error import URLError
-
-NOW = datetime.datetime.now(datetime.timezone.utc)
-START_WIN = NOW.replace(hour=0, minute=0, second=0, microsecond=0)
-END_WIN = START_WIN + datetime.timedelta(days=7)
-
-all_matches = []
-seen_ids = set()
-
-def add_match(match_obj):
-    if match_obj["id"] not in seen_ids:
-        seen_ids.add(match_obj["id"])
-        all_matches.append(match_obj)
-
-def in_window(utc_iso):
-    try:
-        dt = datetime.datetime.fromisoformat(utc_iso.replace("Z", "+00:00"))
-        return START_WIN <= dt <= END_WIN
-    except Exception:
-        return False
-
-def fetch_json(url, headers=None):
-    req = urllib.request.Request(url, headers=headers or {"User-Agent": "M-SPORTS-Tracker/1.0"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-def sync_openligadb():
-    leagues = [
-        ("bl1", "Bundesliga"),
-        ("bl2", "2. Bundesliga"),
-        ("dfb", "DFB-Pokal")
-    ]
-    year = NOW.year
-    for code, label in leagues:
-        try:
-            url = f"https://api.openligadb.de/getmatchdata/{code}/{year}"
-            data = fetch_json(url)
-            for item in data:
-                utc_str = item.get("matchDateTimeUTC") or item.get("matchDateTime")
-                if not utc_str:
-                    continue
+ continue
                 if not utc_str.endswith("Z"):
                     utc_str = utc_str + "Z"
                 if in_window(utc_str):
@@ -117,6 +74,4 @@ if __name__ == "__main__":
     }
 
     with open("matches.json", "w", encoding="utf-8") as f:
-        json.dump(output, f, ensure_ascii=False, indent=2)
-
-    print(f"Done! Saved {len(all_matches)} verified matches to matches.json")
+        json.dump(output, f, ensure_ascii=Fa
