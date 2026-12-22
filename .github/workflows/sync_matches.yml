@@ -2,9 +2,8 @@ name: Sync M SPORTS Matches
 
 on:
 schedule:
-# يعمل تلقائياً كل 3 ساعات
 - cron: '0 */3 * * *'
-workflow_dispatch: # يسمح لك بتشغيله يدوياً من زر Run workflow
+workflow_dispatch:
 
 permissions:
 contents: write
@@ -13,26 +12,18 @@ jobs:
 sync:
 runs-on: ubuntu-latest
 steps:
-- name: Checkout repository
-uses: actions/checkout@v4
-
-  - name: Set up Python
-    uses: actions/setup-python@v5
-    with:
-      python-version: '3.11'
-
-  - name: Install optional libraries
-    run: |
-      pip install --quiet euroleague-api
-
-  - name: Run match collector script
-    run: |
-      python fetch_all_sources.py
-
-  - name: Commit and push updated matches.json
-    run: |
-      git config --local user.email "action@github.com"
-      git config --local user.name "GitHub Action"
-      git add matches.json
-      git diff --staged --quiet || git commit -m "Auto-update matches.json (UTC)"
-      git push
+- uses: actions/checkout@v4
+- uses: actions/setup-python@v5
+with:
+python-version: '3.11'
+- name: Install optional libraries
+run: pip install --quiet euroleague-api || true
+- name: Run match collector script
+run: python fetch_all_sources.py
+- name: Commit and push updated matches.json
+run: |
+git config --local user.email "action@github.com"
+git config --local user.name "GitHub Action"
+git add matches.json
+git diff --staged --quiet || git commit -m "Auto-update matches.json"
+git push
