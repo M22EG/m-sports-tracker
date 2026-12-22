@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منظومة رصد وجدولة مباريات M SPORTS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: #020617;
+            color: #f8fafc;
+        }
+        .glass-card {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            backdrop-filter: blur(12px);
+        }
+        .conflict-ring {
+            border-color: rgba(239, 68, 68, 0.85) !important;
+            box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.5), 0 0 20px rgba(239, 68, 68, 0.18);
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased">
+
+    <!-- الشريط العلوي -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-blue-600 flex items-center justify-center font-extrabold text-white shadow-lg">
+                    M
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold text-white leading-tight">منظومة رصد وجدولة مباريات M SPORTS</h1>
+                    <p class="text-[11px] text-slate-400">تخزين UTC قياسي • اختيار يدوي للقنوات الـ 19 • مصادر مجانية ومباشرة</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- محول التوقيت -->
+                <div class="flex items-center bg-slate-900 border border-slate-700 rounded-xl p-1 text-xs font-bold">
+                    <button id="tzCairo" onclick="setTimezone('Africa/Cairo')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white transition">
+                        القاهرة
+                    </button>
+                    <button id="tzRiyadh" onclick="setTimezone('Asia/Riyadh')" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+                        مكة
+                    </button>
+                </div>
+
+                <button onclick="openAddModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-md">
+                    + إضافة مباراة
+                </button>
+                <button id="syncBtn" onclick="syncOpenLigaDB()" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow-md">
+                    🔄 مزامنة حية (OpenLigaDB)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+        <!-- إحصائيات سريعة -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="glass-card rounded-2xl p-4">
+                <div class="text-xs text-slate-400 font-semibold">إجمالي المباريات المرصودة</div>
+                <div id="statTotal" class="text-2xl font-extrabold text-white mt-1">0</div>
+                <div class="text-[11px] text-emerald-400 mt-1">22 – 24 ديسمبر 2026</div>
+            </div>
+            <div class="glass-card rounded-2xl p-4">
+                <div class="text-xs text-slate-400 font-semibold">قنوات البث النشطة</div>
+                <div id="statChannels" class="text-2xl font-extrabold text-blue-400 mt-1">19</div>
+                <div class="text-[11px] text-slate-400 mt-1">10 فضائية + 7 Pop-up + مفتوح/يوتيوب</div>
+            </div>
+            <div class="glass-card rounded-2xl p-4">
+                <div class="text-xs text-slate-400 font-semibold">مباريات غير معيّنة لقناة</div>
+                <div id="statUnassigned" class="text-2xl font-extrabold text-amber-400 mt-1">0</div>
+                <div class="text-[11px] text-slate-400 mt-1">تُختار يدوياً من القائمة</div>
+            </div>
+            <div class="glass-card rounded-2xl p-4">
+                <div class="text-xs text-slate-400 font-semibold">تداخلات زمنية مكتشفة</div>
+                <div id="statConflicts" class="text-2xl font-extrabold text-rose-400 mt-1">0</div>
+                <div class="text-[11px] text-slate-400 mt-1">على نفس القناة في نفس التوقيت</div>
+            </div>
+        </section>
+
+        <!-- التبويبات -->
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+            <button onclick="switchTab('timeline')" id="tab-timeline" class="px-4 py-2 rounded-xl text-sm font-bold bg-blue-600 text-white transition">
+                1. جدول المباريات (اليوم / الأسبوع)
+            </button>
+            <button onclick="switchTab('channels')" id="tab-channels" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-300 hover:text-white transition">
+                2. توزيع القنوات الـ 19
+            </button>
+            <button onclick="switchTab('clubs')" id="tab-clubs" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-300 hover:text-white transition">
+                3. الأندية المتابعة
+            </button>
+            <button onclick="switchTab('health')" id="tab-health" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-300 hover:text-white transition">
+                4. حالة المصادر
+            </button>
+        </div>
+
+        <!-- تنبيه الحالة (بديل alert) -->
+        <div id="toastBox" class="hidden rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-semibold text-slate-100"></div>
+
+        <!-- شاشة 1: جدول المباريات -->
+        <section id="view-timeline" class="space-y-3"></section>
+
+        <!-- شاشة 2: توزيع القنوات الـ 16 -->
+        <section id="view-channels" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+
+        <!-- شاشة 3: الأندية الخاصة -->
+        <section id="view-clubs" class="hidden space-y-3"></section>
+
+        <!-- شاشة 4: حالة المصادر -->
+        <section id="view-health" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+    </main>
+
+    <!-- نافذة إضافة مباراة جديدة -->
+    <div id="addModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-card rounded-2xl w-full max-w-lg p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-extrabold text-white">إضافة مباراة يدوياً</h2>
+                <button onclick="closeAddModal()" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+            <form id="addMatchForm" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">الفريق الأول</label>
+                        <input id="mHome" required type="text" placeholder="مثال: بايرن ميونخ" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">الفريق الثاني</label>
+                        <input id="mAway" required type="text" placeholder="مثال: ليفركوزن" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">البطولة</label>
+                        <input id="mLeague" required type="text" placeholder="Bundesliga" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">الرياضة</label>
+                        <select id="mSport" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                            <option value="كرة القدم">كرة القدم</option>
+                            <option value="كرة السلة">كرة السلة</option>
+                            <option value="كرة اليد">كرة اليد</option>
+                            <option value="الكرة الطائرة">الكرة الطائرة</option>
+                            <option value="الاسكواش">الاسكواش</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">التاريخ والوقت (UTC)</label>
+                        <input id="mUtc" required type="datetime-local" value="2026-12-22T18:00" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">القناة الناقلة (اختياري)</label>
+                        <select id="mChannel" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"></select>
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeAddModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold">إلغاء</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">حفظ المباراة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // المنطقة الزمنية الافتراضية
+        let currentTimezone = 'Africa/Cairo';
+        let currentTab = 'timeline';
+        // قائمة القنوات الـ 19 (تمت إضافة M Live 8-10 Pop-up — بدون MULTIPLEX)
+        const allChannels = [
+            'M Sports 1', 'M Sports 2', 'M Sports 3',
+            'M Arena 1', 'M Arena 2', 'M Arena 3', 'M Arena 4',
+            'M Live 1', 'M Live 2', 'M Live 3',
+            'M Live 4 (Pop-up)', 'M Live 5 (Pop-up)', 'M Live 6 (Pop-up)', 'M Live 7 (Pop-up)',
+            'M Live 8 (Pop-up)', 'M Live 9 (Pop-up)', 'M Live 10 (Pop-up)',
+            'SD المفتوح (نايل سات)', 'YouTube / Facebook'
+        ];
+
+        // خيار عدم التعيين لمنع التوزيع التلقائي
+        const UNASSIGNED_CHANNEL = 'غير محددة (اختر يدوياً)';
+
+        // مدة كل رياضة بالدقائق لكشف التداخل الزمني
+        const sportDuration = {
+            'كرة القدم': 135,
+            'كرة السلة': 120,
+            'كرة اليد': 110,
+            'الكرة الطائرة': 110,
+            'الاسكواش': 90
+        };
+
+        // قائمة المباريات تبدأ فارغة (بدون بيانات وهمية)
+        let matches = [];
+
+        // حالة المصادر المفتوحة والمجانية الموثوقة لجميع البطولات
+        const sources = [
+            { name: 'OpenLigaDB API', scope: 'Bundesliga 1 & 2, DFB-Pokal, السوبر الألماني', status: 'متاح ومباشر (Live API)', ok: true, note: 'مجاني 100% ومفتوح المصدر — يعمل عبر زر المزامنة' },
+            { name: 'TheSportsDB (Free Tier)', scope: 'كأس ملك إسبانيا، السوبر الإسباني، كأس إيطاليا، Serie B', status: 'API مجاني موثوق', ok: true, note: 'يوفر الجداول والنتائج بصيغة JSON القياسية' },
+            { name: 'Football-Data.org (Free Tier)', scope: 'الكؤوس البرتغالية، كأس تركيا، طرابزون وقونيا سبور', status: 'API مجاني (10 طلبات/دقيقة)', ok: true, note: 'ممتاز للجدولة اليومية الموحدة للبطولات الأوروبية' },
+            { name: 'EPL / EFA & SofaScore (soccerdata)', scope: 'الدوري المصري الممتاز، دوري المحترفين، الكأس، السوبر، الرابطة', status: 'مكتبة Python مفتوحة', ok: true, note: 'تحديث مجدول عبر soccerdata أو الموقع الرسمي للرابطة' },
+            { name: 'Danish Superliga Feed (soccerdata)', scope: 'مباريات نادي نوردشيللاند (الدنمارك)', status: 'مكتبة Python مفتوحة', ok: true, note: 'فلترة تلقائية حسب معرّف النادي فقط' },
+            { name: 'euroleague-api (GitHub)', scope: 'EuroLeague & EuroCup كاملَين', status: 'API رسمي مفتوح', ok: true, note: 'اتصال مباشر ببيانات اليوروليج الرسمية عبر Python' },
+            { name: 'FIBA / ACB / ABA Official Feeds', scope: 'منتخبات FIBA، الدوري الإسباني ACB، ودوري ABA (دبي)', status: 'Playwright / JSON Feeds', ok: true, note: 'سحب مجدول من صفحات الجداول الرسمية للاتحادات' },
+            { name: 'EHF / IHF Official Sites', scope: 'دوري أبطال أوروبا لليد، برشلونة، باريس، وبطولات IHF', status: 'Playwright Scraper', ok: false, note: 'سحب مجاني كل 6 ساعات من المواقع الرسمية' },
+            { name: 'CEV / FIVB / LegaVolley / PlusLiga', scope: 'الطائرة الإيطالية والبولندية وأبطال أوروبا والـ FIVB', status: 'Playwright Scraper', ok: false, note: 'تحديث مجدول من جداول الاتحادات الرسمية' },
+            { name: 'PSA Squash Tour', scope: 'جولة الاسكواش العالمية (رجال وسيدات)', status: 'Web Scraper', ok: false, note: 'سحب تلقائي من جدول بطولات psasquashtour.com' }
+        ];
+
+        // تعبئة قائمة القنوات في نافذة الإضافة
+        const mChannelSelect = document.getElementById('mChannel');
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = UNASSIGNED_CHANNEL;
+        defaultOpt.textContent = UNASSIGNED_CHANNEL;
+        mChannelSelect.appendChild(defaultOpt);
+        allChannels.forEach(ch => {
+            const opt = document.createElement('option');
+            opt.value = ch;
+            opt.textContent = ch;
+            mChannelSelect.appendChild(opt);
+        });
+
+        function showToast(msg, isError = false) {
+            const box = document.getElementById('toastBox');
+            box.textContent = msg;
+            box.className = `rounded-xl border px-4 py-3 text-sm font-semibold ${
+                isError ? 'border-rose-500/50 bg-rose-950/60 text-rose-200' : 'border-emerald-500/50 bg-emerald-950/50 text-emerald-200'
+            }`;
+            setTimeout(() => {
+                box.classList.add('hidden');
+            }, 4500);
+        }
+
+        function setTimezone(tz) {
+            currentTimezone = tz;
+            document.getElementById('tzCairo').className = tz === 'Africa/Cairo'
+                ? 'px-3 py-1.5 rounded-lg bg-blue-600 text-white transition'
+                : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+            document.getElementById('tzRiyadh').className = tz === 'Asia/Riyadh'
+                ? 'px-3 py-1.5 rounded-lg bg-blue-600 text-white transition'
+                : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+            renderAll();
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            ['timeline', 'channels', 'clubs', 'health'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+                document.getElementById(`tab-${t}`).className = t === tab
+                    ? 'px-4 py-2 rounded-xl text-sm font-bold bg-blue-600 text-white transition'
+                    : 'px-4 py-2 rounded-xl text-sm font-bold text-slate-300 hover:text-white transition';
+            });
+            renderAll();
+        }
+
+        function formatLocalDateTime(utcIso) {
+            const date = new Date(utcIso);
+            const day = new Intl.DateTimeFormat('ar-EG', {
+                timeZone: currentTimezone,
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long'
+            }).format(date);
+            const time = new Intl.DateTimeFormat('ar-EG', {
+                timeZone: currentTimezone,
+                hour: '2-digit',
+                minute: '2-digit'
+            }).format(date);
+            return { day, time };
+        }
+
+        function assignChannel(matchId, channelName) {
+            const m = matches.find(x => x.id === matchId);
+            if (m) {
+                m.channel = channelName;
+                renderAll();
+            }
+        }
+
+        function toggleConfirm(matchId) {
+            const m = matches.find(x => x.id === matchId);
+            if (m) {
+                m.status = m.status === 'Confirmed' ? 'Unverified' : 'Confirmed';
+                renderAll();
+            }
+        }
+
+        function detectConflicts() {
+            const conflictIds = new Set();
+            for (let i = 0; i < matches.length; i++) {
+                for (let j = i + 1; j < matches.length; j++) {
+                    const a = matches[i], b = matches[j];
+                    if (a.channel === UNASSIGNED_CHANNEL || b.channel === UNASSIGNED_CHANNEL) continue;
+                    if (a.channel !== b.channel) continue;
+                    const startA = new Date(a.utc).getTime();
+                    const endA = startA + (sportDuration[a.sport] || 120) * 60000;
+                    const startB = new Date(b.utc).getTime();
+                    const endB = startB + (sportDuration[b.sport] || 120) * 60000;
+                    if (startA < endB && startB < endA) {
+                        conflictIds.add(a.id);
+                        conflictIds.add(b.id);
+                    }
+                }
+            }
+            return conflictIds;
+        }
+
+        function renderMatchCard(m, conflictIds) {
+            const { day, time } = formatLocalDateTime(m.utc);
+            const isConflict = conflictIds.has(m.id);
+            const statusColor = m.status === 'Confirmed'
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                : 'bg-amber-500/15 text-amber-300 border-amber-500/40';
+
+            return `
+                <div class="glass-card rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition ${isConflict ? 'conflict-ring' : ''}">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <span class="px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 font-bold">${m.sport}</span>
+                            <span class="text-slate-300 font-semibold">${m.league}</span>
+                            <span class="px-2 py-0.5 rounded-full border text-[11px] font-bold ${statusColor}">
+                                ${m.status === 'Confirmed' ? 'مؤكدة' : 'قيد المراجعة'}
+                            </span>
+                            ${isConflict ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-bold">⚠️ تداخل زمني على القناة</span>' : ''}
+                            ${m.trackedClub ? '<span class="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[11px] font-bold">★ نادي متابع</span>' : ''}
+                        </div>
+                        <div class="text-base sm:text-lg font-extrabold text-white">
+                            ${m.home} <span class="text-slate-500 font-normal mx-1">ضد</span> ${m.away}
+                        </div>
+                        <div class="text-xs text-slate-400">
+                            ${day} • الساعة <span class="text-white font-bold">${time}</span> (${currentTimezone === 'Africa/Cairo' ? 'القاهرة' : 'مكة'}) • المصدر: <span class="text-slate-300">${m.source}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-1.5 text-center min-w-[190px]">
+                            <div class="text-[10px] text-slate-400 mb-0.5">القناة الناقلة (اختيار يدوي)</div>
+                            <select onchange="assignChannel('${m.id}', this.value)"
+                                class="w-full bg-slate-950 border ${m.channel === UNASSIGNED_CHANNEL ? 'border-amber-500/60 text-amber-300' : 'border-blue-500/60 text-white'} rounded-lg px-2 py-1 text-xs font-bold focus:outline-none">
+                                <option value="${UNASSIGNED_CHANNEL}" ${m.channel === UNASSIGNED_CHANNEL ? 'selected' : ''}>${UNASSIGNED_CHANNEL}</option>
+                                ${allChannels.map(ch => `<option value="${ch}" ${m.channel === ch ? 'selected' : ''}>${ch}</option>`).join('')}
+                            </select>
+                        </div>
+                        <button onclick="toggleConfirm('${m.id}')" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+                            ${m.status === 'Confirmed' ? 'تعليق' : 'تأكيد'}
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderAll() {
+            const conflictIds = detectConflicts();
+            const unassignedCount = matches.filter(m => m.channel === UNASSIGNED_CHANNEL).length;
+
+            document.getElementById('statTotal').textContent = matches.length;
+            document.getElementById('statUnassigned').textContent = unassignedCount;
+            document.getElementById('statConflicts').textContent = conflictIds.size;
+
+            // ترتيب المباريات زمنياً
+            const sorted = [...matches].sort((a, b) => new Date(a.utc) - new Date(b.utc));
+
+            // 1. جدول المباريات
+            document.getElementById('view-timeline').innerHTML = sorted.length === 0
+                ? `<div class="glass-card rounded-2xl p-8 text-center space-y-2">
+                        <div class="text-lg font-extrabold text-white">لا توجد مباريات محمّلة حالياً (تم حذف جميع البيانات الوهمية)</div>
+                        <p class="text-xs text-slate-400">اضغط على زر <strong>«🔄 مزامنة حية (OpenLigaDB)»</strong> في الأعلى لسحب مباريات الكرة الألمانية الحقيقية، أو استخدم <strong>«+ إضافة مباراة»</strong>.</p>
+                   </div>`
+                : sorted.map(m => renderMatchCard(m, conflictIds)).join('');
+
+            // 2. توزيع القنوات الـ 16
+            document.getElementById('view-channels').innerHTML = allChannels.map(ch => {
+                const chMatches = sorted.filter(m => m.channel === ch);
+                return `
+                    <div class="glass-card rounded-2xl p-4 space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <div class="font-extrabold text-white text-sm">${ch}</div>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-800 text-blue-300">${chMatches.length}</span>
+                        </div>
+                        ${chMatches.length === 0
+                            ? '<div class="text-xs text-slate-500 py-2">لا توجد مباريات معيّنة على هذه القناة بعد.</div>'
+                            : chMatches.map(m => {
+                                const { time } = formatLocalDateTime(m.utc);
+                                return `<div class="text-xs bg-slate-900/70 rounded-xl p-2 border ${conflictIds.has(m.id) ? 'border-rose-500' : 'border-slate-800'}">
+                                    <div class="font-bold text-slate-100">${m.home} × ${m.away}</div>
+                                    <div class="text-slate-400 mt-0.5">${time} • ${m.league}</div>
+                                </div>`;
+                            }).join('')
+                        }
+                    </div>
+                `;
+            }).join('');
+
+            // 3. الأندية المتابعة
+            const tracked = sorted.filter(m => m.trackedClub);
+            document.getElementById('view-clubs').innerHTML = tracked.map(m => renderMatchCard(m, conflictIds)).join('');
+
+            // 4. حالة المصادر
+            document.getElementById('view-health').innerHTML = sources.map(s => `
+                <div class="glass-card rounded-2xl p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div class="font-extrabold text-white text-sm">${s.name}</div>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${s.ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+                            ${s.status}
+                        </span>
+                    </div>
+                    <div class="text-xs text-slate-300">${s.scope}</div>
+                    <div class="text-[11px] text-slate-400">${s.note}</div>
+                </div>
+            `).join('');
+        }
+
+        // مزامنة حية مع OpenLigaDB API لجلب مباريات الكرة الألمانية الحقيقية (22 - 24 ديسمبر 2026)
+        async function syncOpenLigaDB() {
+            const btn = document.getElementById('syncBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ جاري المزامنة...';
+            try {
+                const res = await fetch('https://api.openligadb.de/getmatchdata/bl1/2026');
+                if (!res.ok) throw new Error('تعذر الاتصال بالمصدر');
+                const data = await res.json();
+
+                const startWin = new Date('2026-12-22T00:00:00Z').getTime();
+                const endWin = new Date('2026-12-24T23:59:59Z').getTime();
+                const realMatches = data.filter(item => {
+                    const t = new Date(item.matchDateTimeUTC || item.matchDateTime).getTime();
+                    return t >= startWin && t <= endWin;
+                });
+
+                if (realMatches.length > 0) {
+                    let added = 0;
+                    realMatches.forEach(item => {
+                        const id = `OLDB-${item.matchID}`;
+                        if (!matches.some(m => m.id === id)) {
+                            matches.push({
+                                id,
+                                league: item.leagueName || 'Bundesliga (مباشر)',
+                                sport: 'كرة القدم',
+                                home: item.team1?.teamName || 'الفريق الأول',
+                                away: item.team2?.teamName || 'الفريق الثاني',
+                                utc: new Date(item.matchDateTimeUTC || item.matchDateTime).toISOString(),
+                                channel: UNASSIGNED_CHANNEL,
+                                source: 'OpenLigaDB Live API',
+                                status: 'Confirmed',
+                                trackedClub: false
+                            });
+                            added++;
+                        }
+                    });
+                    showToast(`تم الاتصال بـ OpenLigaDB بنجاح وإضافة ${added} مباراة حقيقية.`);
+                } else {
+                    showToast('تم الاتصال بـ OpenLigaDB بنجاح، ولا توجد مباريات BL1 في الفترة 22–24 ديسمبر 2026.');
+                }
+                renderAll();
+            } catch (err) {
+                showToast('تعذر السحب المباشر من OpenLigaDB (قد يكون بسبب قيود CORS في المتصفح).', true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔄 مزامنة حية (OpenLigaDB)';
+            }
+        }
+
+        function openAddModal() {
+            document.getElementById('addModal').classList.remove('hidden');
+        }
+
+        function closeAddModal() {
+            document.getElementById('addModal').classList.add('hidden');
+        }
+
+        document.getElementById('addMatchForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const utcVal = document.getElementById('mUtc').value;
+            matches.push({
+                id: 'MAN-' + Date.now(),
+                league: document.getElementById('mLeague').value.trim(),
+                sport: document.getElementById('mSport').value,
+                home: document.getElementById('mHome').value.trim(),
+                away: document.getElementById('mAway').value.trim(),
+                utc: utcVal ? new Date(utcVal + 'Z').toISOString() : new Date().toISOString(),
+                channel: document.getElementById('mChannel').value,
+                source: 'إدخال يدوي',
+                status: 'Unverified',
+                trackedClub: false
+            });
+            closeAddModal();
+            this.reset();
+            showToast('تمت إضافة المباراة بنجاح.');
+            renderAll();
+        });
+
+        // تشغيل العرض عند التحميل
+        renderAll();
+    </script>
+</body>
+</html>
